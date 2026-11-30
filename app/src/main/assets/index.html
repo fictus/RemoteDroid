@@ -61,6 +61,19 @@
   .row { display: flex; gap: 8px; }
   .row input { flex: 1; min-width: 0; padding: 9px 10px; font-size: 14px; }
 
+  .tile.on { background: var(--accent); color: #fff; }
+
+  /* ---- PIN pad guide overlay (visual only; real clicks still hit the video) ---- */
+  #pinpad { display: none; position: fixed; z-index: 10; pointer-events: none; }
+  #pinpad.show { display: block; }
+  #pinpad .k, #pinpad .title { position: absolute; transform: translate(-50%, -50%); }
+  #pinpad .title { color: #fff; opacity: .85; white-space: nowrap; font-size: .8em; }
+  #pinpad .k { display: grid; place-items: center; border-radius: 50%; background: rgba(238,238,236,.88);
+               color: #000; font-weight: 600; box-shadow: 0 0 0 1px rgba(255,255,255,.3); transition: background .08s, color .08s; }
+  #pinpad .k.pill { border-radius: 999px; font-weight: 500; font-size: .5em; }
+  #pinpad .k.hit { background: var(--accent); color: #fff; }
+  #pinpad .k svg { width: .8em; height: .8em; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
   #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 30; background: #2a1f1f; color: var(--bad); padding: 8px 14px; border-radius: 8px; display: none; }
 </style>
 </head>
@@ -80,6 +93,9 @@
     Phone screen is locked, so Android paused screen capture. Unlock the phone and approve the prompt (or press Resume capture). The connection stays up.
     <div><button id="resume">Resume capture</button></div>
   </div>
+
+  <!-- PIN pad guide: purely visual, pointer-events none so clicks reach the video -->
+  <div id="pinpad"></div>
 
   <!-- Floating, draggable, expandable menu button -->
   <button id="fab" title="Controls" aria-label="Controls" aria-expanded="false">
@@ -104,6 +120,7 @@
       <button class="tile" data-key="screenshot"><i>📷</i>Screenshot</button>
       <button class="tile" id="wake"><i>☀</i>Wake</button>
       <button class="tile" data-key="lock"><i>🔒</i>Lock</button>
+      <button class="tile" id="pinbtn" title="Show/hide a PIN pad guide over the (black) lock screen"><i>🔢</i>PIN pad</button>
     </div>
 
     <div class="sec">Send text to phone</div>
@@ -178,6 +195,7 @@ function connect() {
   ws.onclose = () => {
     stopRtc();
     setPanel(false);
+    setPin(false);
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     if (authed) {
       authed = false;
@@ -246,6 +264,7 @@ function insidePicture(e) {
 let down = null;
 video.addEventListener('pointerdown', e => {
   if (panelOpen) { setPanel(false); down = null; return; } // tap outside just closes the menu
+  flashPin(e);
   if (!insidePicture(e)) { down = null; return; }
   video.setPointerCapture(e.pointerId);
   video.focus();
@@ -397,6 +416,59 @@ fab.addEventListener('pointerup', e => {
 fab.addEventListener('pointercancel', () => { drag = null; });
 window.addEventListener('resize', placeFab);
 placeFab();
+
+// ---- PIN pad guide overlay ----
+// Secure screens (lock-screen PIN entry) are captured as solid black, so this draws a
+// reference keypad over the picture. It is purely visual: pointer-events are off, so the
+// real clicks still land on the <video> and are mapped to the phone as usual.
+// Coordinates below are pixels of a 1080x2410 reference screenshot; tweak to fit your phone.
+const PIN_REF = { w: 1080, h: 2410, d: 225 };            // reference size + key diameter
+const PIN_XS = [265, 540, 815], PIN_YS = [1156, 1408, 1663, 1918];
+const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7z"/><path d="M12 9.5l5 5M17 9.5l-5 5"/></svg>';
+const ICON_ENTER = '<svg viewBox="0 0 24 24"><path d="M3 5v14M8 12h13M15 6l6 6-6 6"/></svg>';
+const PIN_LABELS = ['1','2','3','4','5','6','7','8','9', ICON_BACK, '0', ICON_ENTER];
+const pinEl = $('pinpad');
+let pinShown = false;
+(function buildPin() {
+  const pct = (v, of) => (v / of * 100) + '%';
+  let html = `<div class="title" style="left:50%;top:${pct(325, PIN_REF.h)}">Enter PIN</div>`;
+  PIN_LABELS.forEach((lbl, i) => {
+    const x = PIN_XS[i % 3], y = PIN_YS[Math.floor(i / 3)];
+    html += `<div class="k" style="left:${pct(x, PIN_REF.w)};top:${pct(y, PIN_REF.h)};width:${pct(PIN_REF.d, PIN_REF.w)};aspect-ratio:1">${lbl}</div>`;
+  });
+  html += `<div class="k pill" style="left:50%;top:${pct(2165, PIN_REF.h)};width:${pct(308, PIN_REF.w)};aspect-ratio:308/124">Emergency</div>`;
+  pinEl.innerHTML = html;
+})();
+// Keep the overlay exactly on top of the visible picture area.
+function layoutPin() {
+  if (!pinShown) return;
+  const r = contentRect();
+  pinEl.style.left = r.left + 'px'; pinEl.style.top = r.top + 'px';
+  pinEl.style.width = r.width + 'px'; pinEl.style.height = r.height + 'px';
+  pinEl.style.fontSize = (r.width * 0.07) + 'px';
+}
+function setPin(on) {
+  pinShown = on;
+  pinEl.classList.toggle('show', on);
+  $('pinbtn').classList.toggle('on', on);
+  if (on) { layoutPin(); setPanel(false); video.focus(); }
+}
+$('pinbtn').onclick = () => setPin(!pinShown);
+// Brief highlight of the key under the pointer so you can see what you hit.
+function flashPin(e) {
+  if (!pinShown) return;
+  for (const k of pinEl.querySelectorAll('.k')) {
+    const r = k.getBoundingClientRect();
+    const hit = k.classList.contains('pill')
+      ? (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom)
+      : Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) <= r.width / 2;
+    if (hit) { k.classList.add('hit'); setTimeout(() => k.classList.remove('hit'), 180); break; }
+  }
+}
+window.addEventListener('resize', layoutPin);
+video.addEventListener('loadedmetadata', layoutPin);
+video.addEventListener('resize', layoutPin);
+document.addEventListener('fullscreenchange', layoutPin);
 </script>
 </body>
 </html>

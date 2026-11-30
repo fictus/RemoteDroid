@@ -17,11 +17,19 @@ All controls live behind a single **floating button**:
 - **Expand it**: click to open the control panel, click again (or press `Esc`, or click the video) to close.
 - **Panel contents**:
   - *Navigation*: Back, Home, Recents
-  - *System*: Notifications, Quick settings, Screenshot, Wake, Lock
+  - *System*: Notifications, Quick settings, Screenshot, Wake, Lock, PIN pad
   - *Send text to phone*: type in the field and press Enter or Send
   - *Session*: Full screen toggle, Disconnect
 
 When the phone locks, a banner with a **Resume capture** button appears over the video.
+
+### PIN pad guide
+Android renders secure screens (such as the lock-screen PIN entry) as solid black in screen
+capture, so you can't see where to tap. Toggle **PIN pad** in the panel to draw a keypad overlay
+(digits, backspace, enter, Emergency) on top of the video. The overlay is visual only: it ignores
+the mouse, so your clicks still go through the video to the phone, and the key under the pointer
+briefly highlights. Toggle it again to hide it. Key positions are defined by `PIN_REF`, `PIN_XS`
+and `PIN_YS` in `index.html` if you need to adjust them for a different phone.
 
 ### Direct input
 - Click / tap = tap, hold for 0.5 s = long press, click-drag = swipe
