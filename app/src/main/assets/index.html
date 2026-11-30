@@ -2,31 +2,66 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>RemoteDroid</title>
 <style>
-  :root { --bg:#0f1115; --panel:#181b22; --fg:#e6e8ee; --muted:#8a90a0; --accent:#4f8cff; --bad:#ff6b6b; }
-  * { box-sizing: border-box; }
-  html, body { height: 100%; margin: 0; }
+  :root { --bg:#0f1115; --panel:#181b22; --tile:#232733; --fg:#e6e8ee; --muted:#8a90a0; --accent:#4f8cff; --bad:#ff6b6b; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; overflow: hidden; }
   body { background: var(--bg); color: var(--fg); font: 14px system-ui, sans-serif; display: flex; flex-direction: column; }
-  #login { margin: auto; background: var(--panel); padding: 28px; border-radius: 14px; width: 320px; text-align: center; }
+
+  /* ---- Login ---- */
+  #login { margin: auto; background: var(--panel); padding: 28px; border-radius: 14px; width: 320px; max-width: calc(100% - 24px); text-align: center; }
   #login h1 { margin: 0 0 6px; font-size: 22px; }
   #login p { color: var(--muted); margin: 0 0 18px; }
   input[type=text], input[type=password] { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #2c313c; background: #0f1115; color: var(--fg); font-size: 16px; }
-  button { background: var(--accent); color: #fff; border: 0; padding: 9px 14px; border-radius: 8px; font-size: 14px; cursor: pointer; }
-  button.ghost { background: #232733; color: var(--fg); }
+  button { background: var(--accent); color: #fff; border: 0; padding: 9px 14px; border-radius: 8px; font-size: 14px; cursor: pointer; font-family: inherit; }
   button:hover { filter: brightness(1.12); }
   #login button { width: 100%; margin-top: 12px; padding: 11px; font-size: 15px; }
   #err { color: var(--bad); min-height: 18px; margin-top: 10px; }
-  #app { display: none; flex: 1; min-height: 0; flex-direction: column; }
-  #bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; background: var(--panel); }
-  #bar .sp { flex: 1; }
-  #bar input { width: 220px; padding: 8px 10px; font-size: 14px; }
-  #model { color: var(--muted); }
-  #stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 12px; }
-  video { max-width: 100%; max-height: 100%; background: #000; border-radius: 10px; touch-action: none; cursor: crosshair; outline: none; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
-  #banner { display:none; background:#3a2d12; color:#ffd479; padding:8px 12px; text-align:center; }
-  #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #2a1f1f; color: var(--bad); padding: 8px 14px; border-radius: 8px; display: none; }
+
+  /* ---- Full-screen remote view ---- */
+  #app { display: none; position: fixed; inset: 0; background: #000; }
+  video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000;
+          touch-action: none; cursor: crosshair; outline: none; }
+
+  #banner { display: none; position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 15;
+            max-width: min(560px, calc(100% - 24px)); background: #3a2d12; color: #ffd479; padding: 10px 14px;
+            border-radius: 12px; text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+  #banner button { margin-top: 8px; }
+
+  /* ---- Floating button ---- */
+  #fab { position: fixed; z-index: 20; width: 48px; height: 48px; padding: 0; border-radius: 50%;
+         background: rgba(24,27,34,.94); border: 1px solid rgba(255,255,255,.18);
+         box-shadow: 0 4px 16px rgba(0,0,0,.55); display: grid; place-items: center;
+         touch-action: none; cursor: grab; transition: opacity .25s, background .2s; user-select: none; }
+  #fab:active { cursor: grabbing; }
+  #fab.idle { opacity: .35; }
+  #fab.open { background: var(--accent); }
+  #fab svg { width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; pointer-events: none; }
+  #fab .x { display: none; }
+  #fab.open .x { display: block; }
+  #fab.open .grid4 { display: none; }
+
+  /* ---- Expanded panel ---- */
+  #panel { position: fixed; z-index: 19; display: none; max-height: calc(100% - 16px); overflow-y: auto;
+           background: rgba(24,27,34,.97); border: 1px solid rgba(255,255,255,.1); border-radius: 16px;
+           padding: 12px; box-shadow: 0 12px 40px rgba(0,0,0,.6); backdrop-filter: blur(8px); }
+  #panel.open { display: block; animation: pop .14s ease-out; }
+  @keyframes pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+  #panel header { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 4px 4px; }
+  #panel header b { font-size: 15px; }
+  #model { color: var(--muted); font-size: 12px; }
+  .sec { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 12px 4px 6px; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+          padding: 10px 4px; background: var(--tile); color: var(--fg); border-radius: 10px; font-size: 12px; min-height: 62px; }
+  .tile i { font-style: normal; font-size: 20px; line-height: 1; }
+  .tile.danger { color: var(--bad); }
+  .row { display: flex; gap: 8px; }
+  .row input { flex: 1; min-width: 0; padding: 9px 10px; font-size: 14px; }
+
+  #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 30; background: #2a1f1f; color: var(--bad); padding: 8px 14px; border-radius: 8px; display: none; }
 </style>
 </head>
 <body>
@@ -39,29 +74,56 @@
 </div>
 
 <div id="app">
-  <div id="bar">
-    <button class="ghost" data-key="back" title="Back (Esc)">◀ Back</button>
-    <button class="ghost" data-key="home">⬤ Home</button>
-    <button class="ghost" data-key="recents">▣ Recents</button>
-    <button class="ghost" data-key="notifications">Notifications</button>
-    <button class="ghost" data-key="quicksettings">Quick settings</button>
-    <button class="ghost" data-key="screenshot">Screenshot</button>
-    <button class="ghost" id="wake">Wake</button>
-    <button id="resume" style="display:none">Resume capture</button>
-    <button class="ghost" data-key="lock">Lock</button>
-    <span class="sp"></span>
-    <input id="txt" type="text" placeholder="Type text, press Enter to send">
-    <button id="sendtxt">Send</button>
-    <span id="model"></span>
+  <video id="screen" tabindex="0" autoplay muted playsinline></video>
+
+  <div id="banner">
+    Phone screen is locked, so Android paused screen capture. Unlock the phone and approve the prompt (or press Resume capture). The connection stays up.
+    <div><button id="resume">Resume capture</button></div>
   </div>
-  <div id="banner">Phone screen is locked, so Android paused screen capture. Unlock the phone and approve the prompt (or press Resume capture). The connection stays up.</div>
-  <div id="stage"><video id="screen" tabindex="0" autoplay muted playsinline></video></div>
+
+  <!-- Floating, draggable, expandable menu button -->
+  <button id="fab" title="Controls" aria-label="Controls" aria-expanded="false">
+    <svg class="grid4" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>
+    <svg class="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+
+  <div id="panel">
+    <header><b>RemoteDroid</b><span id="model"></span></header>
+
+    <div class="sec">Navigation</div>
+    <div class="tiles">
+      <button class="tile" data-key="back" title="Back (Esc / right-click)"><i>◀</i>Back</button>
+      <button class="tile" data-key="home"><i>⬤</i>Home</button>
+      <button class="tile" data-key="recents"><i>▣</i>Recents</button>
+    </div>
+
+    <div class="sec">System</div>
+    <div class="tiles">
+      <button class="tile" data-key="notifications"><i>🔔</i>Notifications</button>
+      <button class="tile" data-key="quicksettings"><i>⚙</i>Quick settings</button>
+      <button class="tile" data-key="screenshot"><i>📷</i>Screenshot</button>
+      <button class="tile" id="wake"><i>☀</i>Wake</button>
+      <button class="tile" data-key="lock"><i>🔒</i>Lock</button>
+    </div>
+
+    <div class="sec">Send text to phone</div>
+    <div class="row">
+      <input id="txt" type="text" placeholder="Type text, press Enter">
+      <button id="sendtxt">Send</button>
+    </div>
+
+    <div class="sec">Session</div>
+    <div class="tiles">
+      <button class="tile" id="fs"><i>⛶</i><span id="fslabel">Full screen</span></button>
+      <button class="tile danger" id="disconnect"><i>⏻</i>Disconnect</button>
+    </div>
+  </div>
 </div>
 <div id="toast"></div>
 
 <script>
 const $ = id => document.getElementById(id);
-const video = $('screen');
+const video = $('screen'), fab = $('fab'), panel = $('panel');
 let ws = null, pc = null, dc = null, authed = false, remoteSet = false, queued = [];
 
 function toast(msg) {
@@ -86,10 +148,14 @@ function connect() {
       if (m.ok) {
         authed = true;
         $('login').style.display = 'none';
-        $('app').style.display = 'flex';
+        $('app').style.display = 'block';
         $('model').textContent = m.model || '';
+        placeFab(); pokeFab();
         video.focus();
         startRtc();
+        // Best effort: go full screen right away (browser may refuse without a fresh user gesture).
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen)
+          document.documentElement.requestFullscreen().catch(() => {});
       } else {
         $('err').textContent = m.msg || 'Authentication failed';
       }
@@ -104,7 +170,6 @@ function connect() {
     } else if (m.type === 'status') {
       const paused = !m.capturing;
       $('banner').style.display = paused ? 'block' : 'none';
-      $('resume').style.display = paused ? '' : 'none';
       if (!paused) send({ type: 'refresh' });
     } else if (m.type === 'error') {
       toast(m.msg);
@@ -112,9 +177,12 @@ function connect() {
   };
   ws.onclose = () => {
     stopRtc();
+    setPanel(false);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     if (authed) {
       authed = false;
       $('app').style.display = 'none';
+      $('banner').style.display = 'none';
       $('login').style.display = 'block';
       $('err').textContent = 'Disconnected. Enter the PIN to reconnect.';
     } else if (!$('err').textContent) {
@@ -158,15 +226,27 @@ function stopRtc() {
 $('resume').onclick = () => send({ type: 'resume' });
 
 // ---- Pointer -> tap / long-press / swipe ----
+// The video fills the whole window (letterboxed), so map pointer coords onto the
+// actual picture area, not the element box.
+function contentRect() {
+  const r = video.getBoundingClientRect(), vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw || !vh) return r;
+  const s = Math.min(r.width / vw, r.height / vh), w = vw * s, h = vh * s;
+  return { left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, width: w, height: h };
+}
+const clamp01 = v => Math.min(1, Math.max(0, v));
 function norm(e) {
-  const r = video.getBoundingClientRect();
-  return {
-    x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)),
-    y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)),
-  };
+  const r = contentRect();
+  return { x: clamp01((e.clientX - r.left) / r.width), y: clamp01((e.clientY - r.top) / r.height) };
+}
+function insidePicture(e) {
+  const r = contentRect();
+  return e.clientX >= r.left && e.clientX <= r.left + r.width && e.clientY >= r.top && e.clientY <= r.top + r.height;
 }
 let down = null;
 video.addEventListener('pointerdown', e => {
+  if (panelOpen) { setPanel(false); down = null; return; } // tap outside just closes the menu
+  if (!insidePicture(e)) { down = null; return; }
   video.setPointerCapture(e.pointerId);
   video.focus();
   down = { p: norm(e), px: e.clientX, py: e.clientY, t: performance.now() };
@@ -197,8 +277,11 @@ video.addEventListener('wheel', e => {
 }, { passive: false });
 
 // ---- Keyboard / paste -> text on the phone ----
+const inUi = t => t && t.closest && t.closest('#panel');
 document.addEventListener('keydown', e => {
-  if (!authed || e.target.tagName === 'INPUT') return;
+  if (!authed) return;
+  if (e.key === 'Escape' && panelOpen) { setPanel(false); video.focus(); return; }
+  if (e.target.tagName === 'INPUT' || inUi(e.target)) return;
   if (e.key === 'Backspace') { send({ type: 'backspace' }); e.preventDefault(); }
   else if (e.key === 'Enter') { send({ type: 'enter' }); e.preventDefault(); }
   else if (e.key === 'Escape') { send({ type: 'key', key: 'back' }); }
@@ -212,12 +295,108 @@ document.addEventListener('paste', e => {
   if (t) send({ type: 'text', text: t });
 });
 
-// ---- Toolbar ----
+// ---- Panel actions ----
 document.querySelectorAll('[data-key]').forEach(b => b.onclick = () => send({ type: 'key', key: b.dataset.key }));
 $('wake').onclick = () => send({ type: 'wake' });
 function sendField() { const v = $('txt').value; if (v) { send({ type: 'text', text: v }); $('txt').value = ''; } }
 $('sendtxt').onclick = sendField;
 $('txt').addEventListener('keydown', e => { if (e.key === 'Enter') sendField(); });
+$('disconnect').onclick = () => { if (ws) ws.close(); };
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else if (document.documentElement.requestFullscreen)
+    document.documentElement.requestFullscreen().catch(() => toast('Full screen is not available here'));
+  else toast('Full screen is not supported by this browser');
+}
+$('fs').onclick = toggleFullscreen;
+document.addEventListener('fullscreenchange', () => {
+  $('fslabel').textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+  placeFab();
+});
+
+// ---- Floating button: drag anywhere along the edges, click to expand ----
+const FAB = 48, MARGIN = 8;
+let panelOpen = false;
+let fabPos = { side: 'right', y: 0.5 }; // side + vertical fraction of the window
+try {
+  const saved = JSON.parse(localStorage.getItem('rd-fab') || 'null');
+  if (saved && (saved.side === 'left' || saved.side === 'right') && typeof saved.y === 'number') fabPos = saved;
+} catch (_) {}
+function saveFab() { try { localStorage.setItem('rd-fab', JSON.stringify(fabPos)); } catch (_) {} }
+
+function placeFab() {
+  const H = window.innerHeight, W = window.innerWidth;
+  const top = Math.min(H - FAB - MARGIN, Math.max(MARGIN, fabPos.y * H - FAB / 2));
+  fab.style.top = top + 'px';
+  fab.style.left = (fabPos.side === 'left' ? MARGIN : W - FAB - MARGIN) + 'px';
+  placePanel();
+}
+function placePanel() {
+  if (!panelOpen) return;
+  const pw = Math.min(300, window.innerWidth - 2 * MARGIN);
+  panel.style.width = pw + 'px';
+  const fr = fab.getBoundingClientRect();
+  let left = fabPos.side === 'left' ? fr.right + 10 : fr.left - 10 - pw;
+  left = Math.max(MARGIN, Math.min(window.innerWidth - pw - MARGIN, left));
+  const ph = panel.offsetHeight;
+  const top = Math.max(MARGIN, Math.min(window.innerHeight - ph - MARGIN, fr.top));
+  panel.style.left = left + 'px';
+  panel.style.top = top + 'px';
+}
+function setPanel(open) {
+  panelOpen = open;
+  panel.classList.toggle('open', open);
+  fab.classList.toggle('open', open);
+  fab.setAttribute('aria-expanded', String(open));
+  if (open) { placePanel(); fab.classList.remove('idle'); }
+  else pokeFab();
+}
+// Fade the button when idle so it stays out of the way.
+let idleTimer = null;
+function pokeFab() {
+  fab.classList.remove('idle');
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => { if (!panelOpen) fab.classList.add('idle'); }, 3000);
+}
+fab.addEventListener('pointerenter', pokeFab);
+document.addEventListener('pointermove', e => { if (authed && !down) { /* wake near the edge */
+  if (e.clientX < 80 || e.clientX > window.innerWidth - 80) pokeFab(); } });
+
+let drag = null;
+fab.addEventListener('pointerdown', e => {
+  fab.setPointerCapture(e.pointerId);
+  const r = fab.getBoundingClientRect();
+  drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, sx: e.clientX, sy: e.clientY, moved: false };
+});
+fab.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) {
+    drag.moved = true;
+    if (panelOpen) setPanel(false);
+  }
+  if (drag.moved) {
+    const x = Math.min(window.innerWidth - FAB - MARGIN, Math.max(MARGIN, e.clientX - drag.dx));
+    const y = Math.min(window.innerHeight - FAB - MARGIN, Math.max(MARGIN, e.clientY - drag.dy));
+    fab.style.left = x + 'px'; fab.style.top = y + 'px';
+  }
+});
+fab.addEventListener('pointerup', e => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (d.moved) {
+    const r = fab.getBoundingClientRect();
+    fabPos = { side: (r.left + FAB / 2) < window.innerWidth / 2 ? 'left' : 'right',
+               y: (r.top + FAB / 2) / window.innerHeight };
+    saveFab(); placeFab(); pokeFab();
+  } else {
+    setPanel(!panelOpen);
+    if (!panelOpen) video.focus();
+  }
+});
+fab.addEventListener('pointercancel', () => { drag = null; });
+window.addEventListener('resize', placeFab);
+placeFab();
 </script>
 </body>
 </html>

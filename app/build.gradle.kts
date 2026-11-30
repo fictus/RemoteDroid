@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.remotedroid"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2         // integer; must increase with every release
+        versionName = "1.1"     // the label users see
     }
 
     signingConfigs {
