@@ -17,27 +17,25 @@ All controls live behind a single **floating button**:
 - **Expand it**: click to open the control panel, click again (or press `Esc`, or click the video) to close.
 - **Panel contents**:
   - *Navigation*: Back, Home, Recents
-  - *System*: Notifications, Quick settings, Screenshot, Wake, Lock, PIN pad
+  - *System*: Notifications, Quick settings, Screenshot, Wake, Lock, PIN pad, PIN pad 2
   - *Send text to phone*: type in the field and press Enter or Send
   - *Session*: Full screen toggle, Disconnect
 
 When the phone locks, a banner with a **Resume capture** button appears over the video.
 
-### PIN pad guide
+### PIN pad guides
 Android renders secure screens (such as the lock-screen PIN entry) as solid black in screen
-capture, so you can't see where to tap. Toggle **PIN pad** in the panel to draw a keypad overlay
-(digits, backspace, enter, Emergency) on top of the video. The overlay is visual only: it ignores
-the mouse, so your clicks still go through the video to the phone, and the key under the pointer
-briefly highlights. Toggle it again to hide it. Key positions are defined by `PIN_REF`, `PIN_XS`
-and `PIN_YS` in `index.html` if you need to adjust them for a different phone.
+capture, so you can't see where to tap. The panel has two guide overlays you can toggle:
 
-### Direct input
-- Click / tap = tap, hold for 0.5 s = long press, click-drag = swipe
-- Mouse wheel = scroll
-- Right-click or `Esc` (panel closed) = Back
-- Typing, Backspace, Enter and pasted text go straight to the focused field on the phone
+- **PIN pad**: a full-screen keypad with round keys (title, digits, backspace, enter, Emergency).
+- **PIN pad 2**: the bottom-keyboard style used by "Confirm your PIN" screens (digit pills,
+  backspace, enter, plus the hide-keyboard and language icons).
 
-Taps are mapped to the actual picture area, so clicking the black letterbox bars does nothing.
+Only one guide shows at a time, and clicking its tile again hides it. The overlays are visual
+only: they ignore the mouse, so your clicks still go through the video to the phone, and the key
+under the pointer briefly highlights. Key positions are defined by the `PAD1` and `PAD2`
+tables in `index.html` (pixels of a reference screenshot) if you need to adjust them for a
+different phone.
 
 ## Staying alive when the phone locks
 Android ends every screen-capture (MediaProjection) session when the device locks, and a

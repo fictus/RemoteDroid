@@ -63,16 +63,20 @@
 
   .tile.on { background: var(--accent); color: #fff; }
 
-  /* ---- PIN pad guide overlay (visual only; real clicks still hit the video) ---- */
-  #pinpad { display: none; position: fixed; z-index: 10; pointer-events: none; }
-  #pinpad.show { display: block; }
-  #pinpad .k, #pinpad .title { position: absolute; transform: translate(-50%, -50%); }
-  #pinpad .title { color: #fff; opacity: .85; white-space: nowrap; font-size: .8em; }
-  #pinpad .k { display: grid; place-items: center; border-radius: 50%; background: rgba(238,238,236,.88);
-               color: #000; font-weight: 600; box-shadow: 0 0 0 1px rgba(255,255,255,.3); transition: background .08s, color .08s; }
-  #pinpad .k.pill { border-radius: 999px; font-weight: 500; font-size: .5em; }
-  #pinpad .k.hit { background: var(--accent); color: #fff; }
-  #pinpad .k svg { width: .8em; height: .8em; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  /* ---- PIN pad guide overlays (visual only; real clicks still hit the video) ---- */
+  .pad { display: none; position: fixed; z-index: 10; pointer-events: none; }
+  .pad.show { display: block; }
+  .pad .k, .pad .title { position: absolute; transform: translate(-50%, -50%); }
+  .pad .title { color: #fff; opacity: .85; white-space: nowrap; font-size: .8em; }
+  .pad .k { display: grid; place-items: center; background: rgba(238,238,236,.88); color: #000; font-weight: 600;
+            box-shadow: 0 0 0 1px rgba(255,255,255,.3); transition: background .08s, color .08s; }
+  .pad .k.circ { border-radius: 50%; }
+  .pad .k.pill { border-radius: 999px; }
+  .pad .k.small { font-size: .5em; font-weight: 500; }
+  .pad .k.tint { background: rgba(176,196,240,.92); }
+  .pad .k.ghost { background: transparent; box-shadow: none; color: #fff; opacity: .7; }
+  .pad .k.hit { background: var(--accent); color: #fff; opacity: 1; }
+  .pad .k svg { width: .8em; height: .8em; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
   #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 30; background: #2a1f1f; color: var(--bad); padding: 8px 14px; border-radius: 8px; display: none; }
 </style>
@@ -95,7 +99,8 @@
   </div>
 
   <!-- PIN pad guide: purely visual, pointer-events none so clicks reach the video -->
-  <div id="pinpad"></div>
+  <div id="pinpad" class="pad"></div>
+  <div id="pinpad2" class="pad"></div>
 
   <!-- Floating, draggable, expandable menu button -->
   <button id="fab" title="Controls" aria-label="Controls" aria-expanded="false">
@@ -121,6 +126,7 @@
       <button class="tile" id="wake"><i>☀</i>Wake</button>
       <button class="tile" data-key="lock"><i>🔒</i>Lock</button>
       <button class="tile" id="pinbtn" title="Show/hide a PIN pad guide over the (black) lock screen"><i>🔢</i>PIN pad</button>
+      <button class="tile" id="pinbtn2" title="Show/hide the bottom-keyboard style PIN pad guide"><i>⌨</i>PIN pad 2</button>
     </div>
 
     <div class="sec">Send text to phone</div>
@@ -195,7 +201,7 @@ function connect() {
   ws.onclose = () => {
     stopRtc();
     setPanel(false);
-    setPin(false);
+    hidePads();
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     if (authed) {
       authed = false;
@@ -417,58 +423,86 @@ fab.addEventListener('pointercancel', () => { drag = null; });
 window.addEventListener('resize', placeFab);
 placeFab();
 
-// ---- PIN pad guide overlay ----
-// Secure screens (lock-screen PIN entry) are captured as solid black, so this draws a
-// reference keypad over the picture. It is purely visual: pointer-events are off, so the
+// ---- PIN pad guide overlays ----
+// Secure screens (lock-screen PIN entry) are captured as solid black, so these draw a
+// reference keypad over the picture. They are purely visual: pointer-events are off, so the
 // real clicks still land on the <video> and are mapped to the phone as usual.
-// Coordinates below are pixels of a 1080x2410 reference screenshot; tweak to fit your phone.
-const PIN_REF = { w: 1080, h: 2410, d: 225 };            // reference size + key diameter
-const PIN_XS = [265, 540, 815], PIN_YS = [1156, 1408, 1663, 1918];
+// Coordinates are pixels of a reference screenshot (ref.w x ref.h); tweak to fit your phone.
 const ICON_BACK = '<svg viewBox="0 0 24 24"><path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7z"/><path d="M12 9.5l5 5M17 9.5l-5 5"/></svg>';
 const ICON_ENTER = '<svg viewBox="0 0 24 24"><path d="M3 5v14M8 12h13M15 6l6 6-6 6"/></svg>';
-const PIN_LABELS = ['1','2','3','4','5','6','7','8','9', ICON_BACK, '0', ICON_ENTER];
-const pinEl = $('pinpad');
-let pinShown = false;
-(function buildPin() {
-  const pct = (v, of) => (v / of * 100) + '%';
-  let html = `<div class="title" style="left:50%;top:${pct(325, PIN_REF.h)}">Enter PIN</div>`;
-  PIN_LABELS.forEach((lbl, i) => {
-    const x = PIN_XS[i % 3], y = PIN_YS[Math.floor(i / 3)];
-    html += `<div class="k" style="left:${pct(x, PIN_REF.w)};top:${pct(y, PIN_REF.h)};width:${pct(PIN_REF.d, PIN_REF.w)};aspect-ratio:1">${lbl}</div>`;
+const ICON_GLOBE = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>';
+const ICON_CHEV = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+const LABELS = ['1','2','3','4','5','6','7','8','9', ICON_BACK, '0', ICON_ENTER];
+
+// Pad 1: full-screen PIN pad with round keys (1080x2410 reference)
+const PAD1 = { ref: { w: 1080, h: 2410 }, fontScale: 0.07, items: [] };
+{
+  const xs = [265, 540, 815], ys = [1156, 1408, 1663, 1918];
+  PAD1.items.push({ t: 'title', text: 'Enter PIN', x: 540, y: 325 });
+  LABELS.forEach((l, i) => PAD1.items.push({ t: 'circ', html: l, x: xs[i % 3], y: ys[Math.floor(i / 3)], w: 225, h: 225 }));
+  PAD1.items.push({ t: 'pill', cls: 'small', html: 'Emergency', x: 540, y: 2165, w: 308, h: 124 });
+}
+// Pad 2: bottom keyboard style "Confirm your PIN" (231x500 reference); only the bottom buttons
+const PAD2 = { ref: { w: 231, h: 500 }, fontScale: 0.075, items: [] };
+{
+  const xs = [57, 113.5, 170], ys = [359.5, 390.5, 422, 453];
+  LABELS.forEach((l, i) => {
+    const tint = (i === 9 || i === 11) ? 'tint' : '';
+    PAD2.items.push({ t: 'pill', cls: tint, html: l, x: xs[i % 3], y: ys[Math.floor(i / 3)], w: 54, h: 28 });
   });
-  html += `<div class="k pill" style="left:50%;top:${pct(2165, PIN_REF.h)};width:${pct(308, PIN_REF.w)};aspect-ratio:308/124">Emergency</div>`;
-  pinEl.innerHTML = html;
-})();
-// Keep the overlay exactly on top of the visible picture area.
-function layoutPin() {
-  if (!pinShown) return;
+  PAD2.items.push({ t: 'pill', cls: 'ghost', html: ICON_CHEV, x: 22.5, y: 484, w: 24, h: 24 });
+  PAD2.items.push({ t: 'pill', cls: 'ghost', html: ICON_GLOBE, x: 207.5, y: 486, w: 24, h: 24 });
+}
+
+const pads = [
+  { cfg: PAD1, el: $('pinpad'), btn: $('pinbtn'), shown: false },
+  { cfg: PAD2, el: $('pinpad2'), btn: $('pinbtn2'), shown: false },
+];
+pads.forEach(p => {
+  const { ref } = p.cfg, pct = (v, of) => (v / of * 100) + '%';
+  p.el.innerHTML = p.cfg.items.map(it => {
+    const pos = `left:${pct(it.x, ref.w)};top:${pct(it.y, ref.h)}`;
+    if (it.t === 'title') return `<div class="title" style="${pos}">${it.text}</div>`;
+    return `<div class="k ${it.t} ${it.cls || ''}" style="${pos};width:${pct(it.w, ref.w)};aspect-ratio:${it.w}/${it.h}">${it.html}</div>`;
+  }).join('');
+  p.btn.onclick = () => setPad(p, !p.shown);
+});
+// Keep each overlay exactly on top of the visible picture area.
+function layoutPads() {
   const r = contentRect();
-  pinEl.style.left = r.left + 'px'; pinEl.style.top = r.top + 'px';
-  pinEl.style.width = r.width + 'px'; pinEl.style.height = r.height + 'px';
-  pinEl.style.fontSize = (r.width * 0.07) + 'px';
+  pads.forEach(p => {
+    if (!p.shown) return;
+    p.el.style.left = r.left + 'px'; p.el.style.top = r.top + 'px';
+    p.el.style.width = r.width + 'px'; p.el.style.height = r.height + 'px';
+    p.el.style.fontSize = (r.width * p.cfg.fontScale) + 'px';
+  });
 }
-function setPin(on) {
-  pinShown = on;
-  pinEl.classList.toggle('show', on);
-  $('pinbtn').classList.toggle('on', on);
-  if (on) layoutPin();
+function setPad(p, on) {
+  if (on) pads.forEach(o => { if (o !== p && o.shown) setPad(o, false); }); // one guide at a time
+  p.shown = on;
+  p.el.classList.toggle('show', on);
+  p.btn.classList.toggle('on', on);
+  if (on) layoutPads();
 }
-$('pinbtn').onclick = () => setPin(!pinShown);
+function hidePads() { pads.forEach(p => setPad(p, false)); }
 // Brief highlight of the key under the pointer so you can see what you hit.
 function flashPin(e) {
-  if (!pinShown) return;
-  for (const k of pinEl.querySelectorAll('.k')) {
-    const r = k.getBoundingClientRect();
-    const hit = k.classList.contains('pill')
-      ? (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom)
-      : Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) <= r.width / 2;
-    if (hit) { k.classList.add('hit'); setTimeout(() => k.classList.remove('hit'), 180); break; }
+  for (const p of pads) {
+    if (!p.shown) continue;
+    for (const k of p.el.querySelectorAll('.k')) {
+      if (k.classList.contains('ghost')) continue;
+      const r = k.getBoundingClientRect();
+      const hit = k.classList.contains('circ')
+        ? Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) <= r.width / 2
+        : (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom);
+      if (hit) { k.classList.add('hit'); setTimeout(() => k.classList.remove('hit'), 180); return; }
+    }
   }
 }
-window.addEventListener('resize', layoutPin);
-video.addEventListener('loadedmetadata', layoutPin);
-video.addEventListener('resize', layoutPin);
-document.addEventListener('fullscreenchange', layoutPin);
+window.addEventListener('resize', layoutPads);
+video.addEventListener('loadedmetadata', layoutPads);
+video.addEventListener('resize', layoutPads);
+document.addEventListener('fullscreenchange', layoutPads);
 </script>
 </body>
 </html>
