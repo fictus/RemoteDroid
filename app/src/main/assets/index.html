@@ -451,7 +451,7 @@ function setPin(on) {
   pinShown = on;
   pinEl.classList.toggle('show', on);
   $('pinbtn').classList.toggle('on', on);
-  if (on) { layoutPin(); setPanel(false); video.focus(); }
+  if (on) layoutPin();
 }
 $('pinbtn').onclick = () => setPin(!pinShown);
 // Brief highlight of the key under the pointer so you can see what you hit.
